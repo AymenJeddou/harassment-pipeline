@@ -7,5 +7,55 @@ services:
     volumes:
       - mongo-data:/data/db
 
+  # Base de métadonnées d'Airflow. SQLite (le défaut) ne supporte pas les accès
+  # concurrents du scheduler et du dag-processor : il se verrouille et le
+  # scheduler meurt. PostgreSQL est le backend attendu dès qu'Airflow tourne
+  # vraiment.
+  postgres:
+    image: postgres:16
+    container_name: harassment-postgres
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow"]
+      interval: 5s
+      retries: 10
+
+  # Airflow en mode "standalone" : un seul conteneur qui lance le scheduler,
+  # le dag-processor et l'interface web. Suffisant pour une démo ;
+  # en production on sépare ces composants.
+  airflow:
+    image: apache/airflow:3.1.0
+    container_name: harassment-airflow
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_started
+    command: standalone
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      # "mongo" est le nom du service : depuis le conteneur Airflow, c'est
+      # ce nom qui résout vers MongoDB, pas localhost.
+      MONGO_URI: mongodb://mongo:27017
+      CSV_PATH: /opt/airflow/data/cyberbullying_tweets.csv
+      # Installe pandas et pymongo au démarrage, sans construire d'image sur mesure.
+      _PIP_ADDITIONAL_REQUIREMENTS: "pandas pymongo"
+    volumes:
+      - ./dag.py:/opt/airflow/dags/dag.py
+      - ./data_processing.py:/opt/airflow/dags/data_processing.py
+      - ./data:/opt/airflow/data
+      - airflow-logs:/opt/airflow/logs
+
 volumes:
   mongo-data:
+  postgres-data:
+  airflow-logs:

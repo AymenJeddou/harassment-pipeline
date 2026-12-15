@@ -71,8 +71,45 @@ def load(documents: list[dict]) -> int:
     return total
 
 
-def main() -> None:
-    csv_path = sys.argv[1] if len(sys.argv) > 1 else CSV_PATH
+def verify() -> dict:
+    """Contrôle qualité après chargement. Lève une erreur si la base est vide
+    ou si des documents sont incomplets : la tâche Airflow échoue alors,
+    au lieu de laisser passer silencieusement un chargement raté."""
+    client = MongoClient(MONGO_URI)
+    collection = client[DB_NAME][COLLECTION_NAME]
+
+    total = collection.count_documents({})
+    # Un document est invalide s'il manque un champ obligatoire ou si sa longueur est nulle.
+    invalides = collection.count_documents(
+        {
+            "$or": [
+                {"tweet_id": {"$exists": False}},
+                {"cleaned_tweet_text": {"$exists": False}},
+                {"cyberbullying_type": {"$exists": False}},
+                {"tweet_length": {"$lte": 0}},
+            ]
+        }
+    )
+    types = len(collection.distinct("cyberbullying_type"))
+    client.close()
+
+    print(f"Documents          : {total}")
+    print(f"Types distincts    : {types}")
+    print(f"Documents invalides: {invalides}")
+
+    if total == 0:
+        raise ValueError("Contrôle échoué : la collection est vide.")
+    if invalides > 0:
+        raise ValueError(f"Contrôle échoué : {invalides} documents invalides.")
+
+    print("Contrôle qualité réussi.")
+    return {"total": total, "types": types}
+
+
+def main(csv_path: str | None = None) -> None:
+    # Le chemin est un paramètre, pas une lecture de sys.argv : appelée par
+    # Airflow, la fonction verrait sinon les arguments de la commande airflow.
+    csv_path = csv_path or CSV_PATH
     if not os.path.exists(csv_path):
         sys.exit(f"Fichier introuvable : {csv_path}")
 
@@ -82,4 +119,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1] if len(sys.argv) > 1 else None)

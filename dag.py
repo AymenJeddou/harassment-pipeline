@@ -1,12 +1,19 @@
-"""DAG Airflow : nettoyage du CSV + insertion dans MongoDB.
+"""DAG Airflow : nettoyage du CSV, insertion dans MongoDB, puis contrôle qualité.
 
-À copier dans le dossier dags/ d'Airflow. Déclenchement manuel.
+Deux tâches enchaînées : clean_and_load >> check_data
+Déclenchement manuel (schedule=None).
 """
 
 from datetime import datetime
 
 from airflow import DAG
-from airflow.operators.python import PythonOperator
+
+# Airflow 3 a déplacé les opérateurs classiques dans le provider "standard".
+# Ce double import garde le DAG compatible avec Airflow 2 et 3.
+try:
+    from airflow.providers.standard.operators.python import PythonOperator
+except ImportError:  # Airflow 2.x
+    from airflow.operators.python import PythonOperator
 
 import data_processing
 
@@ -18,7 +25,16 @@ with DAG(
     tags=["pfe", "harassment"],
 ) as dag:
 
+    # 1. Nettoie le CSV et remplit MongoDB.
     clean_and_load = PythonOperator(
         task_id="clean_and_load",
         python_callable=data_processing.main,
     )
+
+    # 2. Vérifie que le chargement est exploitable (sinon la tâche échoue).
+    check_data = PythonOperator(
+        task_id="check_data",
+        python_callable=data_processing.verify,
+    )
+
+    clean_and_load >> check_data

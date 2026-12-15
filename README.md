@@ -12,14 +12,14 @@ par un DAG Airflow.
 |---|---|
 | `data_processing.py` | Lit le CSV, nettoie les tweets, insère dans MongoDB |
 | `main.py` | API REST FastAPI (`/`, `/tweets`, `/stats`) |
-| `dag.py` | DAG Airflow `simple_harassment_pipeline` (optionnel) |
-| `docker-compose.yml` | Démarre MongoDB en un seul conteneur |
+| `dag.py` | DAG Airflow `simple_harassment_pipeline` (2 tâches) |
+| `docker-compose.yml` | Démarre MongoDB, PostgreSQL et Airflow |
 | `requirements.txt` | Dépendances Python |
 
 ## Prérequis
 
 - Python 3.10 ou plus
-- Docker (pour MongoDB)
+- Docker (pour MongoDB et Airflow)
 - Le fichier `cyberbullying_tweets.csv` du dataset
   [Cyberbullying Classification](https://www.kaggle.com/datasets/andrewmvd/cyberbullying-classification),
   à placer dans `data/`
@@ -41,8 +41,11 @@ pip install -r requirements.txt
 docker compose up -d
 ```
 
-MongoDB écoute sur `localhost:27017`. Les données survivent au redémarrage du
-conteneur grâce au volume `mongo-data`.
+Trois conteneurs démarrent : MongoDB (`localhost:27017`), PostgreSQL (métadonnées
+Airflow) et Airflow (<http://localhost:8080>). Les données survivent au
+redémarrage grâce aux volumes Docker.
+
+Pour n'utiliser que MongoDB, sans Airflow : `docker compose up -d mongo`.
 
 ### 2. Alimenter la base
 
@@ -123,17 +126,62 @@ Appliquées dans cet ordre par la fonction `clean()` :
 Puis `tweet_length` est calculée sur le texte nettoyé et un `tweet_id` (UUID4)
 est attribué à chaque tweet.
 
-## Orchestration avec Airflow (optionnel)
+## Orchestration avec Airflow
 
-Copier `dag.py` et `data_processing.py` dans le dossier `dags/` d'Airflow, puis :
+Airflow est inclus dans le `docker-compose.yml` : aucune installation locale
+n'est nécessaire (Airflow ne fonctionne d'ailleurs pas nativement sous Windows).
 
 ```bash
-airflow dags trigger simple_harassment_pipeline
+docker compose up -d
 ```
+
+Le DAG `simple_harassment_pipeline` enchaîne **deux tâches** :
+
+```
+clean_and_load  >>  check_data
+```
+
+| Tâche | Rôle |
+|---|---|
+| `clean_and_load` | Nettoie le CSV et remplit MongoDB (`data_processing.main`) |
+| `check_data` | Contrôle qualité : base non vide, aucun document invalide (`data_processing.verify`) |
+
+`check_data` lève une exception si le chargement est vide ou incomplet : la tâche
+passe alors en échec au lieu de laisser croire que le pipeline a réussi.
+
+### Déclencher le DAG
+
+En ligne de commande :
+
+```bash
+docker exec harassment-airflow airflow dags unpause simple_harassment_pipeline
+docker exec harassment-airflow airflow dags trigger simple_harassment_pipeline
+```
+
+Ou via l'interface web : <http://localhost:8080> (utilisateur `admin`, mot de
+passe affiché par `docker exec harassment-airflow cat /opt/airflow/simple_auth_manager_passwords.json.generated`).
 
 Le DAG n'a pas de planification (`schedule=None`) : il se déclenche manuellement.
 
-> Airflow ne fonctionne pas nativement sous Windows ; utiliser WSL ou Docker.
+Sortie observée dans les logs des deux tâches :
+
+```
+Lignes lues         : 47692
+Après déduplication : 45071
+Insérés dans MongoDB : 45071 documents
+Documents          : 45071
+Types distincts    : 6
+Documents invalides: 0
+Contrôle qualité réussi.
+```
+
+### Pourquoi PostgreSQL dans le docker-compose ?
+
+Airflow stocke ses métadonnées dans une base. Le défaut, SQLite, ne supporte pas
+les écritures concurrentes du scheduler et du dag-processor : la base se
+verrouille (`database is locked`) et le scheduler s'arrête, laissant les tâches
+bloquées en `queued`. PostgreSQL règle le problème et correspond à ce qu'on
+utilise réellement en production.
 
 ## Configuration
 
