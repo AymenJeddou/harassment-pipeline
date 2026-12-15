@@ -3,7 +3,10 @@ services:
     image: mongo:7
     container_name: harassment-mongo
     ports:
-      - "27017:27017"
+      # 27018 cote hote : le port 27017 est deja pris par un MongoDB installe
+      # nativement sur la machine. A l'interieur du reseau Docker, Airflow
+      # continue d'utiliser mongo:27017.
+      - "27018:27017"
     volumes:
       - mongo-data:/data/db
 

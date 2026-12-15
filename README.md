@@ -41,11 +41,22 @@ pip install -r requirements.txt
 docker compose up -d
 ```
 
-Trois conteneurs démarrent : MongoDB (`localhost:27017`), PostgreSQL (métadonnées
+Trois conteneurs démarrent : MongoDB (`localhost:27018`), PostgreSQL (métadonnées
 Airflow) et Airflow (<http://localhost:8080>). Les données survivent au
 redémarrage grâce aux volumes Docker.
 
 Pour n'utiliser que MongoDB, sans Airflow : `docker compose up -d mongo`.
+
+### Pourquoi MongoDB sur le port 27018 ?
+
+Le port 27017 est le port par défaut de MongoDB, et il est souvent déjà occupé
+par une installation locale. Le conteneur est donc publié sur **27018** côté
+machine hôte. À l'intérieur du réseau Docker, Airflow continue de joindre
+MongoDB sur `mongo:27017` : seule la porte d'entrée depuis l'hôte change.
+
+Si le port 27017 est libre sur votre machine, vous pouvez revenir au port
+standard en modifiant la ligne `27018:27017` du `docker-compose.yml` et la
+variable `MONGO_URI`.
 
 ### 2. Alimenter la base
 
@@ -193,5 +204,5 @@ Deux variables d'environnement, avec des valeurs par défaut utilisables telles 
 
 | Variable | Défaut |
 |---|---|
-| `MONGO_URI` | `mongodb://localhost:27017` |
+| `MONGO_URI` | `mongodb://localhost:27018` |
 | `CSV_PATH` | `data/cyberbullying_tweets.csv` |

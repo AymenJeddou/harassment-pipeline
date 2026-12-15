@@ -12,9 +12,8 @@ from datetime import datetime, timezone
 import pandas as pd
 from pymongo import MongoClient
 
-# --- Configuration (surchargeable par variables d'environnement) ---
 CSV_PATH = os.getenv("CSV_PATH", "data/cyberbullying_tweets.csv")
-MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27018")
 DB_NAME = "harassment_db"
 COLLECTION_NAME = "tweets"
 

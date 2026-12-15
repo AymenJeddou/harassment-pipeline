@@ -9,7 +9,7 @@ import os
 from fastapi import FastAPI, Query
 from pymongo import MongoClient
 
-MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
+MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27018")
 
 app = FastAPI(title="API de détection de harcèlement")
 
