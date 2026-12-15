@@ -54,8 +54,8 @@ Sortie attendue :
 
 ```
 Lignes lues         : 47692
-Après déduplication : 46017
-Insérés dans MongoDB : 46017 documents
+Après déduplication : 45071
+Insérés dans MongoDB : 45071 documents
 ```
 
 Le script est **idempotent** : il vide la collection avant d'insérer, donc on
@@ -81,16 +81,16 @@ Exemple de réponse de `/stats` :
 
 ```json
 {
-  "total_tweets": 46017,
+  "total_tweets": 45071,
   "repartition_par_type": {
-    "gender": 7973,
-    "religion": 7998,
-    "age": 7992,
-    "ethnicity": 7961,
-    "not_cyberbullying": 7945,
-    "other_cyberbullying": 6148
+    "religion": 7961,
+    "age": 7934,
+    "ethnicity": 7855,
+    "not_cyberbullying": 7734,
+    "gender": 7662,
+    "other_cyberbullying": 5925
   },
-  "longueur_moyenne": 94.37
+  "longueur_moyenne": 126.25
 }
 ```
 
