@@ -158,8 +158,12 @@ docker exec harassment-airflow airflow dags unpause simple_harassment_pipeline
 docker exec harassment-airflow airflow dags trigger simple_harassment_pipeline
 ```
 
-Ou via l'interface web : <http://localhost:8080> (utilisateur `admin`, mot de
-passe affiché par `docker exec harassment-airflow cat /opt/airflow/simple_auth_manager_passwords.json.generated`).
+Ou via l'interface web : <http://localhost:8080>, utilisateur `admin`, mot de
+passe `airflow`.
+
+Ces identifiants sont fixés par le fichier `airflow_passwords.json`, monté dans
+le conteneur. Sans lui, Airflow génère un mot de passe aléatoire à chaque
+recréation du conteneur, ce qui est peu pratique pour une démonstration.
 
 Le DAG n'a pas de planification (`schedule=None`) : il se déclenche manuellement.
 
